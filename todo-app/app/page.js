@@ -25,10 +25,23 @@ const PRIORITY_BORDER_CLASSES = {
   low: "border-green-300 dark:border-green-800",
 };
 
+const DUE_SOON_THRESHOLD_MS = 24 * 60 * 60 * 1000;
+
+function getDueStatus(dueDate) {
+  if (!dueDate) return null;
+  const dueEnd = new Date(`${dueDate}T23:59:59`);
+  if (Number.isNaN(dueEnd.getTime())) return null;
+  const diffMs = dueEnd.getTime() - Date.now();
+  if (diffMs < 0) return "overdue";
+  if (diffMs <= DUE_SOON_THRESHOLD_MS) return "soon";
+  return null;
+}
+
 export default function Home() {
   const [tasks, setTasks] = useState([]);
   const [newTaskText, setNewTaskText] = useState("");
   const [newTaskPriority, setNewTaskPriority] = useState("medium");
+  const [newTaskDueDate, setNewTaskDueDate] = useState("");
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -39,6 +52,7 @@ export default function Home() {
         setTasks(
           parsed.map((task) => ({
             priority: "medium",
+            dueDate: "",
             ...task,
           }))
         );
@@ -66,9 +80,11 @@ export default function Home() {
         text,
         completed: false,
         priority: newTaskPriority,
+        dueDate: newTaskDueDate,
       },
     ]);
     setNewTaskText("");
+    setNewTaskDueDate("");
   };
 
   const sortByPriority = () => {
@@ -106,7 +122,7 @@ export default function Home() {
           ToDoリスト
         </h1>
 
-        <div className="mb-4 flex gap-3">
+        <div className="mb-4 flex flex-wrap gap-3">
           <input
             type="text"
             value={newTaskText}
@@ -114,6 +130,13 @@ export default function Home() {
             onKeyDown={handleKeyDown}
             placeholder="新しいタスクを入力"
             className="min-w-0 flex-1 rounded-xl border border-zinc-300 px-4 py-3 text-base text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-600"
+          />
+          <input
+            type="date"
+            value={newTaskDueDate}
+            onChange={(event) => setNewTaskDueDate(event.target.value)}
+            onKeyDown={handleKeyDown}
+            className="shrink-0 rounded-xl border border-zinc-300 px-3 py-3 text-base text-zinc-900 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 dark:[color-scheme:dark] dark:focus:ring-zinc-600"
           />
           <select
             value={newTaskPriority}
@@ -149,42 +172,60 @@ export default function Home() {
           </p>
         ) : (
           <ul className="flex flex-col gap-3">
-            {tasks.map((task) => (
-              <li
-                key={task.id}
-                className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${PRIORITY_BORDER_CLASSES[task.priority]}`}
-              >
-                <label className="flex flex-1 cursor-pointer items-center gap-3 py-1">
-                  <input
-                    type="checkbox"
-                    checked={task.completed}
-                    onChange={() => toggleTask(task.id)}
-                    className="h-6 w-6 shrink-0 cursor-pointer accent-zinc-900 dark:accent-zinc-100"
-                  />
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${PRIORITY_BADGE_CLASSES[task.priority]}`}
-                  >
-                    {PRIORITY_LABELS[task.priority]}
-                  </span>
-                  <span
-                    className={`break-all text-base ${
-                      task.completed
-                        ? "text-zinc-400 line-through dark:text-zinc-500"
-                        : "text-zinc-900 dark:text-zinc-50"
-                    }`}
-                  >
-                    {task.text}
-                  </span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => deleteTask(task.id)}
-                  className="shrink-0 rounded-lg px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 active:bg-red-100 dark:text-red-400 dark:hover:bg-red-950 dark:hover:text-red-300"
+            {tasks.map((task) => {
+              const dueStatus = task.completed ? null : getDueStatus(task.dueDate);
+              return (
+                <li
+                  key={task.id}
+                  className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${PRIORITY_BORDER_CLASSES[task.priority]}`}
                 >
-                  削除
-                </button>
-              </li>
-            ))}
+                  <label className="flex flex-1 cursor-pointer flex-wrap items-center gap-3 py-1">
+                    <input
+                      type="checkbox"
+                      checked={task.completed}
+                      onChange={() => toggleTask(task.id)}
+                      className="h-6 w-6 shrink-0 cursor-pointer accent-zinc-900 dark:accent-zinc-100"
+                    />
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${PRIORITY_BADGE_CLASSES[task.priority]}`}
+                    >
+                      {PRIORITY_LABELS[task.priority]}
+                    </span>
+                    <span
+                      className={`break-all text-base ${
+                        task.completed
+                          ? "text-zinc-400 line-through dark:text-zinc-500"
+                          : "text-zinc-900 dark:text-zinc-50"
+                      }`}
+                    >
+                      {task.text}
+                    </span>
+                    {task.dueDate && (
+                      <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400">
+                        期限: {task.dueDate}
+                      </span>
+                    )}
+                    {dueStatus === "overdue" && (
+                      <span className="shrink-0 rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
+                        ⚠️ 期限切れ
+                      </span>
+                    )}
+                    {dueStatus === "soon" && (
+                      <span className="shrink-0 rounded-full border border-red-300 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
+                        ⚠️ 期限間近
+                      </span>
+                    )}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => deleteTask(task.id)}
+                    className="shrink-0 rounded-lg px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 active:bg-red-100 dark:text-red-400 dark:hover:bg-red-950 dark:hover:text-red-300"
+                  >
+                    削除
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </main>
