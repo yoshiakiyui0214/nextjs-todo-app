@@ -4,16 +4,44 @@ import { useEffect, useState } from "react";
 
 const STORAGE_KEY = "todo-app-tasks";
 
+const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
+
+const PRIORITY_LABELS = {
+  high: "高",
+  medium: "中",
+  low: "低",
+};
+
+const PRIORITY_BADGE_CLASSES = {
+  high: "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950 dark:text-red-300 dark:border-red-800",
+  medium:
+    "bg-yellow-50 text-yellow-700 border border-yellow-200 dark:bg-yellow-950 dark:text-yellow-300 dark:border-yellow-800",
+  low: "bg-green-50 text-green-700 border border-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800",
+};
+
+const PRIORITY_BORDER_CLASSES = {
+  high: "border-red-300 dark:border-red-800",
+  medium: "border-yellow-300 dark:border-yellow-800",
+  low: "border-green-300 dark:border-green-800",
+};
+
 export default function Home() {
   const [tasks, setTasks] = useState([]);
   const [newTaskText, setNewTaskText] = useState("");
+  const [newTaskPriority, setNewTaskPriority] = useState("medium");
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY);
       if (stored) {
-        setTasks(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        setTasks(
+          parsed.map((task) => ({
+            priority: "medium",
+            ...task,
+          }))
+        );
       }
     } catch (error) {
       console.error("タスクの読み込みに失敗しました", error);
@@ -33,9 +61,22 @@ export default function Home() {
 
     setTasks((prev) => [
       ...prev,
-      { id: crypto.randomUUID(), text, completed: false },
+      {
+        id: crypto.randomUUID(),
+        text,
+        completed: false,
+        priority: newTaskPriority,
+      },
     ]);
     setNewTaskText("");
+  };
+
+  const sortByPriority = () => {
+    setTasks((prev) =>
+      [...prev].sort(
+        (a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]
+      )
+    );
   };
 
   const handleKeyDown = (event) => {
@@ -65,7 +106,7 @@ export default function Home() {
           ToDoリスト
         </h1>
 
-        <div className="mb-6 flex gap-3 sm:mb-8">
+        <div className="mb-4 flex gap-3">
           <input
             type="text"
             value={newTaskText}
@@ -74,12 +115,31 @@ export default function Home() {
             placeholder="新しいタスクを入力"
             className="min-w-0 flex-1 rounded-xl border border-zinc-300 px-4 py-3 text-base text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-600"
           />
+          <select
+            value={newTaskPriority}
+            onChange={(event) => setNewTaskPriority(event.target.value)}
+            className="shrink-0 rounded-xl border border-zinc-300 px-3 py-3 text-base text-zinc-900 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 dark:focus:ring-zinc-600"
+          >
+            <option value="high">高</option>
+            <option value="medium">中</option>
+            <option value="low">低</option>
+          </select>
           <button
             type="button"
             onClick={addTask}
             className="shrink-0 rounded-xl bg-zinc-900 px-5 py-3 text-base font-medium text-white transition-colors hover:bg-zinc-700 active:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
           >
             追加
+          </button>
+        </div>
+
+        <div className="mb-6 flex justify-end sm:mb-8">
+          <button
+            type="button"
+            onClick={sortByPriority}
+            className="rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900 active:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+          >
+            優先度順に並び替え
           </button>
         </div>
 
@@ -92,7 +152,7 @@ export default function Home() {
             {tasks.map((task) => (
               <li
                 key={task.id}
-                className="flex items-center gap-3 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-700"
+                className={`flex items-center gap-3 rounded-xl border px-4 py-3 ${PRIORITY_BORDER_CLASSES[task.priority]}`}
               >
                 <label className="flex flex-1 cursor-pointer items-center gap-3 py-1">
                   <input
@@ -101,6 +161,11 @@ export default function Home() {
                     onChange={() => toggleTask(task.id)}
                     className="h-6 w-6 shrink-0 cursor-pointer accent-zinc-900 dark:accent-zinc-100"
                   />
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${PRIORITY_BADGE_CLASSES[task.priority]}`}
+                  >
+                    {PRIORITY_LABELS[task.priority]}
+                  </span>
                   <span
                     className={`break-all text-base ${
                       task.completed
