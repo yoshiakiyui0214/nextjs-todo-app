@@ -25,6 +25,28 @@ const PRIORITY_BORDER_CLASSES = {
   low: "border-green-300 dark:border-green-800",
 };
 
+const CATEGORY_LABELS = {
+  work: "仕事",
+  home: "家事",
+  personal: "プライベート",
+  other: "その他",
+};
+
+const CATEGORY_BADGE_CLASSES = {
+  work: "bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-800",
+  home: "bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950 dark:text-purple-300 dark:border-purple-800",
+  personal:
+    "bg-pink-50 text-pink-700 border border-pink-200 dark:bg-pink-950 dark:text-pink-300 dark:border-pink-800",
+  other: "bg-zinc-100 text-zinc-600 border border-zinc-300 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-600",
+};
+
+const CATEGORY_FILTERS = ["all", "work", "home", "personal", "other"];
+
+const CATEGORY_FILTER_LABELS = {
+  all: "すべて",
+  ...CATEGORY_LABELS,
+};
+
 const DUE_SOON_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 
 function getDueStatus(dueDate) {
@@ -42,6 +64,8 @@ export default function Home() {
   const [newTaskText, setNewTaskText] = useState("");
   const [newTaskPriority, setNewTaskPriority] = useState("medium");
   const [newTaskDueDate, setNewTaskDueDate] = useState("");
+  const [newTaskCategory, setNewTaskCategory] = useState("other");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -53,6 +77,7 @@ export default function Home() {
           parsed.map((task) => ({
             priority: "medium",
             dueDate: "",
+            category: "other",
             ...task,
           }))
         );
@@ -81,6 +106,7 @@ export default function Home() {
         completed: false,
         priority: newTaskPriority,
         dueDate: newTaskDueDate,
+        category: newTaskCategory,
       },
     ]);
     setNewTaskText("");
@@ -94,6 +120,11 @@ export default function Home() {
       )
     );
   };
+
+  const filteredTasks =
+    categoryFilter === "all"
+      ? tasks
+      : tasks.filter((task) => task.category === categoryFilter);
 
   const handleKeyDown = (event) => {
     if (event.key === "Enter") {
@@ -147,6 +178,16 @@ export default function Home() {
             <option value="medium">中</option>
             <option value="low">低</option>
           </select>
+          <select
+            value={newTaskCategory}
+            onChange={(event) => setNewTaskCategory(event.target.value)}
+            className="shrink-0 rounded-xl border border-zinc-300 px-3 py-3 text-base text-zinc-900 focus:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50 dark:focus:ring-zinc-600"
+          >
+            <option value="work">仕事</option>
+            <option value="home">家事</option>
+            <option value="personal">プライベート</option>
+            <option value="other">その他</option>
+          </select>
           <button
             type="button"
             onClick={addTask}
@@ -154,6 +195,23 @@ export default function Home() {
           >
             追加
           </button>
+        </div>
+
+        <div className="mb-4 flex flex-wrap gap-2">
+          {CATEGORY_FILTERS.map((filter) => (
+            <button
+              key={filter}
+              type="button"
+              onClick={() => setCategoryFilter(filter)}
+              className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                categoryFilter === filter
+                  ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                  : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-700"
+              }`}
+            >
+              {CATEGORY_FILTER_LABELS[filter]}
+            </button>
+          ))}
         </div>
 
         <div className="mb-6 flex justify-end sm:mb-8">
@@ -166,13 +224,13 @@ export default function Home() {
           </button>
         </div>
 
-        {tasks.length === 0 ? (
+        {filteredTasks.length === 0 ? (
           <p className="py-12 text-center text-base text-zinc-400 dark:text-zinc-500">
             タスクがありません
           </p>
         ) : (
           <ul className="flex flex-col gap-3">
-            {tasks.map((task) => {
+            {filteredTasks.map((task) => {
               const dueStatus = task.completed ? null : getDueStatus(task.dueDate);
               return (
                 <li
@@ -190,6 +248,11 @@ export default function Home() {
                       className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${PRIORITY_BADGE_CLASSES[task.priority]}`}
                     >
                       {PRIORITY_LABELS[task.priority]}
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${CATEGORY_BADGE_CLASSES[task.category]}`}
+                    >
+                      {CATEGORY_LABELS[task.category]}
                     </span>
                     <span
                       className={`break-all text-base ${
